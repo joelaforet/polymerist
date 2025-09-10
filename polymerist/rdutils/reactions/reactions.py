@@ -47,6 +47,7 @@ from ..substructures import num_substruct_queries_distinct
 
 from ...genutils.fileutils.pathutils import allow_string_paths, allow_pathlib_paths
 from ...genutils.sequences.discernment import DISCERNMENTSolver, SymbolInventory
+from ...smileslib.cleanup import canonical_SMILES_from_mol, Smiles
 
 
 # helper functions
@@ -482,16 +483,22 @@ class AnnotatedReaction(ChemicalReaction):
                 atom.SetIntProp(REACTANT_INDEX_PROPNAME, reactant_idx) # label reactant atoms with their respective reactant IDs 
         
         # iterate over raw RDKit products, sanitizing and injecting information before yielding
-        raw_products = self.RunReactants(reactants, maxProducts=repetitions) # obtain unfiltered RDKit reaction output. TODO : generalize to work when more than 1 repetition is requested
-        for product_idx, product in enumerate(chain.from_iterable(raw_products)): # clean up products into a usable form
-            self.apply_atom_info_to_product( # copy reactant atom props over to product atoms
-                product,
-                product_atom_infos=self.mapped_atom_info_by_product_idx[product_idx],
-                reactants=reactants,
-                apply_map_labels=keep_map_labels,
-            )
-            self.apply_bond_info_to_product( # indicate additions or modifications to product bonds
-                product,
-                product_bond_infos=self.mapped_bond_info_by_product_idx[product_idx],
-            )
-            yield product
+        seen_products : set[Smiles] = set()
+        for raw_products in self.RunReactants(reactants, maxProducts=repetitions): # output is tuple of tuples of products for each run of the reaction
+            for product_idx, product in enumerate(raw_products):
+                self.apply_atom_info_to_product( # copy reactant atom props over to product atoms
+                    product,
+                    product_atom_infos=self.mapped_atom_info_by_product_idx[product_idx],
+                    reactants=reactants,
+                    apply_map_labels=keep_map_labels,
+                )
+                self.apply_bond_info_to_product( # indicate additions or modifications to product bonds
+                    product,
+                    product_bond_infos=self.mapped_bond_info_by_product_idx[product_idx],
+                )
+                
+                # DEV: opted to do this check 
+                product_smiles = canonical_SMILES_from_mol(product)
+                if product_smiles not in seen_products: # avoid yielding duplicate products
+                    yield product
+                    seen_products.add(product_smiles)

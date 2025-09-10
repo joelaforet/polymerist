@@ -39,6 +39,7 @@ class PolymerizationReactor:
             clear_dummy_labels : bool=False,
             sanitize_ops : SanitizeFlags=SANITIZE_ALL,
             aromaticity_model : AromaticityModel=AROMATICITY_MDL,
+            repetitions : int=1,
         ) -> dict[Smiles, Mol]:
         '''
         Discovers and enumerates all possible repeat unit fragments formable from a given polymerization step reaction mechanism
@@ -70,7 +71,7 @@ class PolymerizationReactor:
                 
                 for adduct in self.rxn_schema.react(
                     reactants,
-                    repetitions=1,
+                    repetitions=repetitions,
                     keep_map_labels=True, # can't clear map numbers yet, otherwise intermonomer bond finder would have nothing to work with
                     sanitize_ops=sanitize_ops,
                     aromaticity_model=aromaticity_model,
